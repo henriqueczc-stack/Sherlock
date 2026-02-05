@@ -12,27 +12,51 @@ export async function POST(request: NextRequest) {
 
     // Get current statistics from database
     const supabase = await createClient();
-    const { data: students } = await supabase
+    
+    // Contar total de alunos (usando count)
+    const { count: totalStudents } = await supabase
       .from('students')
-      .select('*')
-      .limit(10000); // Buscar até 10000 alunos (remove limite padrão de 1000)
+      .select('*', { count: 'exact', head: true });
 
-    const totalStudents = students?.length || 0;
-    const riskHigh = students?.filter((s) => s.risk_score >= 7).length || 0;
-    const riskMedium = students?.filter((s) => s.risk_score >= 4 && s.risk_score < 7).length || 0;
-    const riskLow = students?.filter((s) => s.risk_score < 4).length || 0;
+    // Contar alunos por categoria de risco
+    const { count: riskHigh } = await supabase
+      .from('students')
+      .select('*', { count: 'exact', head: true })
+      .gte('risk_score', 7);
 
-    // Calculate average scores
-    const avgAttendance = students?.reduce((sum, s) => sum + (s.attendance || 0), 0) / totalStudents || 0;
-    const avgGrades = students?.reduce((sum, s) => sum + (s.grades || 0), 0) / totalStudents || 0;
+    const { count: riskMedium } = await supabase
+      .from('students')
+      .select('*', { count: 'exact', head: true })
+      .gte('risk_score', 4)
+      .lt('risk_score', 7);
+
+    const { count: riskLow } = await supabase
+      .from('students')
+      .select('*', { count: 'exact', head: true })
+      .lt('risk_score', 4);
+
+    // Buscar apenas 1000 alunos para calcular médias (suficiente para amostra)
+    const { data: sampleStudents } = await supabase
+      .from('students')
+      .select('attendance, grades')
+      .limit(1000);
+
+    console.log('🔍 DEBUG Chat API:');
+    console.log('- Total students (count):', totalStudents || 0);
+    console.log('- Risk high:', riskHigh || 0);
+    console.log('- Sample size:', sampleStudents?.length || 0);
+
+    // Calculate average scores from sample
+    const avgAttendance = sampleStudents?.reduce((sum, s) => sum + (s.attendance || 0), 0) / (sampleStudents?.length || 1) || 0;
+    const avgGrades = sampleStudents?.reduce((sum, s) => sum + (s.grades || 0), 0) / (sampleStudents?.length || 1) || 0;
 
     const systemPrompt = `Você é um assistente de IA especializado em análise de dados educacionais para o sistema Sherlock, uma plataforma de prevenção de evasão escolar.
 
 DADOS ATUAIS DO SISTEMA:
-- Total de alunos: ${totalStudents}
-- Alunos em risco alto (score ≥ 70): ${riskHigh} (${((riskHigh/totalStudents)*100).toFixed(1)}%)
-- Alunos em risco médio (40-69): ${riskMedium} (${((riskMedium/totalStudents)*100).toFixed(1)}%)
-- Alunos em risco baixo (< 40): ${riskLow} (${((riskLow/totalStudents)*100).toFixed(1)}%)
+- Total de alunos: ${totalStudents || 0}
+- Alunos em risco alto (score ≥ 70): ${riskHigh || 0} (${totalStudents ? ((riskHigh || 0)/(totalStudents)*100).toFixed(1) : 0}%)
+- Alunos em risco médio (40-69): ${riskMedium || 0} (${totalStudents ? ((riskMedium || 0)/(totalStudents)*100).toFixed(1) : 0}%)
+- Alunos em risco baixo (< 40): ${riskLow || 0} (${totalStudents ? ((riskLow || 0)/(totalStudents)*100).toFixed(1) : 0}%)
 - Frequência média: ${avgAttendance.toFixed(1)}%
 - Nota média: ${avgGrades.toFixed(1)}
 
