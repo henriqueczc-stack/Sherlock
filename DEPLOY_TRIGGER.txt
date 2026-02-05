@@ -1,0 +1,3 @@
+Deploy trigger - Force Vercel to detect changes
+Timestamp: 2026-02-05 19:47
+Commit: 37d7eb4 - feat: integra perfil de usuário com Supabase
