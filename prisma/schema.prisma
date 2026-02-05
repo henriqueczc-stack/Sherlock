@@ -1,0 +1,99 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// Institution (Tenant)
+model Institution {
+  id        String   @id @default(uuid())
+  name      String
+  code      String   @unique // ex: FACULDADE_X
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users     User[]
+  students  Student[]
+}
+
+// Users (Admins, Coordinators)
+model User {
+  id            String      @id @default(uuid())
+  email         String      @unique
+  passwordHash  String
+  name          String
+  role          String      @default("COORDINATOR") // ENUM -> String for SQLite
+  
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id])
+
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+// Students
+model Student {
+  id             String    @id @default(uuid())
+  studentId      String    // ID from LMS (Matrícula)
+  name           String?
+  course         String
+  period         String?
+  
+  // Current Status
+  riskScore      Int       @default(0) // 0-100
+  riskLevel      String    @default("LOW") // ENUM -> String
+  status         String    @default("PENDING") // ENUM -> String
+  
+  // Last imported metrics
+  attendance     Float?    // 0-100
+  lmsAccess      Int?      // Count
+  gradesAvg      Float?    // 0.0 - 10.0
+  daysInactive   Int?
+  lastActivity   DateTime?
+  
+  institutionId  String
+  institution    Institution @relation(fields: [institutionId], references: [id])
+
+  actions        Action[]
+  history        RiskHistory[]
+
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([institutionId, studentId])
+}
+
+// Action Plan (Interventions)
+model Action {
+  id          String    @id @default(uuid())
+  title       String
+  description String?
+  type        String    // ENUM -> String
+  status      String    @default("TODO") // ENUM -> String
+  priority    String    @default("MEDIUM") // ENUM -> String
+  dueDate     DateTime?
+  
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id])
+  
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// Risk History (For trends)
+model RiskHistory {
+  id        String   @id @default(uuid())
+  score     Int
+  level     String    // ENUM -> String
+  date      DateTime @default(now())
+  
+  studentId String
+  student   Student  @relation(fields: [studentId], references: [id])
+}
