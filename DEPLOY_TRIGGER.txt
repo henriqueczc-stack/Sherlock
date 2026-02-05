@@ -2,3 +2,4 @@ Deploy trigger - Force Vercel to detect changes
 Timestamp: 2026-02-05 19:47
 Commit: 37d7eb4 - feat: integra perfil de usuário com Supabase
 # Webhook Test - Thu Feb  5 16:59:33 -03 2026
+Deploy trigger - Thu Feb  5 17:20:06 -03 2026
