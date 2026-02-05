@@ -47,8 +47,12 @@ export async function POST(request: NextRequest) {
     console.log('- Sample size:', sampleStudents?.length || 0);
 
     // Calculate average scores from sample
-    const avgAttendance = sampleStudents?.reduce((sum, s) => sum + (s.attendance || 0), 0) / (sampleStudents?.length || 1) || 0;
-    const avgGrades = sampleStudents?.reduce((sum, s) => sum + (s.grades || 0), 0) / (sampleStudents?.length || 1) || 0;
+    const avgAttendance = sampleStudents && sampleStudents.length > 0
+      ? sampleStudents.reduce((sum, s) => sum + (Number(s.attendance) || 0), 0) / sampleStudents.length
+      : 0;
+    const avgGrades = sampleStudents && sampleStudents.length > 0
+      ? sampleStudents.reduce((sum, s) => sum + (Number(s.grades) || 0), 0) / sampleStudents.length
+      : 0;
 
     const systemPrompt = `Você é um assistente de IA especializado em análise de dados educacionais para o sistema Sherlock, uma plataforma de prevenção de evasão escolar.
 
