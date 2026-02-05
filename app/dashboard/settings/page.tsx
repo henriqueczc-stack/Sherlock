@@ -7,21 +7,48 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
-import { User, Moon, Sun, Save, Bell, Shield } from "lucide-react";
+import { User, Moon, Sun, Save, Bell, Shield, Loader2, CheckCircle } from "lucide-react";
+import { useProfile } from "@/contexts/ProfileContext";
 
 export default function SettingsPage() {
-  const [name, setName] = useState("Coord. Marcos");
-  const [email, setEmail] = useState("marcos@exemplo.com");
-  const [institution, setInstitution] = useState("Faculdade Exemplo");
+  const { refreshProfile } = useProfile();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [institution, setInstitution] = useState("");
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [saveSuccess, setSaveSuccess] = useState(false);
 
-  // Load theme preference on mount
+  // Load profile data on mount
   useEffect(() => {
+    loadProfile();
     const isDark = document.documentElement.classList.contains('dark');
     setIsDarkMode(isDark);
   }, []);
+
+  // Load profile from Supabase
+  const loadProfile = async () => {
+    try {
+      setIsLoading(true);
+      const response = await fetch('/api/profile');
+      
+      if (response.ok) {
+        const profile = await response.json();
+        setName(profile.name || '');
+        setEmail(profile.email || '');
+        setInstitution(profile.institution || '');
+        setEmailNotifications(profile.email_notifications ?? true);
+      } else {
+        console.error('Erro ao carregar perfil');
+      }
+    } catch (error) {
+      console.error('Erro ao carregar perfil:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   // Toggle theme
   const handleThemeChange = (checked: boolean) => {
@@ -35,18 +62,40 @@ export default function SettingsPage() {
     }
   };
 
-  // Save settings
-  const handleSave = () => {
-    setIsSaving(true);
-    // Simulate API call
-    setTimeout(() => {
-      localStorage.setItem('user_name', name);
-      localStorage.setItem('user_email', email);
-      localStorage.setItem('user_institution', institution);
-      localStorage.setItem('email_notifications', emailNotifications.toString());
+  // Save settings to Supabase
+  const handleSave = async () => {
+    try {
+      setIsSaving(true);
+      setSaveSuccess(false);
+
+      const response = await fetch('/api/profile', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name,
+          email,
+          institution,
+          email_notifications: emailNotifications,
+        }),
+      });
+
+      if (response.ok) {
+        setSaveSuccess(true);
+        // Atualizar o contexto global do perfil
+        await refreshProfile();
+        setTimeout(() => setSaveSuccess(false), 3000);
+      } else {
+        const error = await response.json();
+        alert(`Erro ao salvar: ${error.error || 'Erro desconhecido'}`);
+      }
+    } catch (error) {
+      console.error('Erro ao salvar configurações:', error);
+      alert('Erro ao salvar configurações. Tente novamente.');
+    } finally {
       setIsSaving(false);
-      alert('✅ Configurações salvas com sucesso!');
-    }, 1000);
+    }
   };
 
   return (
@@ -72,34 +121,43 @@ export default function SettingsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid gap-2">
-              <Label htmlFor="name">Nome completo</Label>
-              <Input
-                id="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Seu nome"
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="seu@email.com"
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="institution">Instituição</Label>
-              <Input
-                id="institution"
-                value={institution}
-                onChange={(e) => setInstitution(e.target.value)}
-                placeholder="Nome da instituição"
-              />
-            </div>
+            {isLoading ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="size-6 animate-spin text-muted-foreground" />
+                <span className="ml-2 text-muted-foreground">Carregando dados...</span>
+              </div>
+            ) : (
+              <>
+                <div className="grid gap-2">
+                  <Label htmlFor="name">Nome completo</Label>
+                  <Input
+                    id="name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Seu nome"
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="email">Email</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="seu@email.com"
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="institution">Instituição</Label>
+                  <Input
+                    id="institution"
+                    value={institution}
+                    onChange={(e) => setInstitution(e.target.value)}
+                    placeholder="Nome da instituição"
+                  />
+                </div>
+              </>
+            )}
           </CardContent>
         </Card>
 
@@ -194,10 +252,30 @@ export default function SettingsPage() {
         </Card>
 
         {/* Save Button */}
-        <div className="flex justify-end">
-          <Button onClick={handleSave} disabled={isSaving} size="lg">
-            <Save className="mr-2 size-4" />
-            {isSaving ? "Salvando..." : "Salvar alterações"}
+        <div className="flex justify-end gap-3 items-center">
+          {saveSuccess && (
+            <div className="flex items-center gap-2 text-green-600 dark:text-green-400 animate-in fade-in slide-in-from-left-5">
+              <CheckCircle className="size-5" />
+              <span className="text-sm font-medium">Salvo com sucesso!</span>
+            </div>
+          )}
+          <Button 
+            onClick={handleSave} 
+            disabled={isSaving || isLoading} 
+            size="lg"
+            className="min-w-[180px]"
+          >
+            {isSaving ? (
+              <>
+                <Loader2 className="mr-2 size-4 animate-spin" />
+                Salvando...
+              </>
+            ) : (
+              <>
+                <Save className="mr-2 size-4" />
+                Salvar alterações
+              </>
+            )}
           </Button>
         </div>
       </div>

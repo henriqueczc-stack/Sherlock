@@ -4,6 +4,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { SideChat } from "@/components/SideChat";
 import { UserNav } from "@/components/UserNav";
 import { ChatProvider, useChatState } from "@/contexts/ChatContext";
+import { ProfileProvider } from "@/contexts/ProfileContext";
 
 function DashboardLayoutContent({
   children,
@@ -50,8 +51,10 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <ChatProvider>
-      <DashboardLayoutContent>{children}</DashboardLayoutContent>
-    </ChatProvider>
+    <ProfileProvider>
+      <ChatProvider>
+        <DashboardLayoutContent>{children}</DashboardLayoutContent>
+      </ChatProvider>
+    </ProfileProvider>
   );
 }

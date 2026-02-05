@@ -15,15 +15,26 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
 import { useCredits } from "@/hooks/useCredits";
+import { useProfile } from "@/contexts/ProfileContext";
 
 export function UserNav() {
   const { credits, maxCredits } = useCredits();
   const router = useRouter();
+  const { profile } = useProfile();
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
     router.push("/");
     router.refresh();
+  };
+
+  // Gerar iniciais do nome para o avatar
+  const getInitials = (name: string) => {
+    const names = name.split(' ');
+    if (names.length >= 2) {
+      return `${names[0][0]}${names[1][0]}`.toUpperCase();
+    }
+    return name.substring(0, 2).toUpperCase();
   };
 
   return (
@@ -41,14 +52,14 @@ export function UserNav() {
         <DropdownMenuTrigger asChild>
           <button className="flex items-center gap-3 rounded-lg hover:bg-muted/50 transition-colors p-1">
             <Avatar className="size-8">
-              <AvatarImage src="/avatar.png" alt="Usuário" />
+              <AvatarImage src="/avatar.png" alt={profile.name} />
               <AvatarFallback className="bg-primary text-primary-foreground">
-                CM
+                {getInitials(profile.name)}
               </AvatarFallback>
             </Avatar>
             <div className="text-left hidden sm:block">
-              <p className="text-sm font-medium">Coord. Marcos</p>
-              <p className="text-xs text-muted-foreground">Faculdade Exemplo</p>
+              <p className="text-sm font-medium">{profile.name}</p>
+              <p className="text-xs text-muted-foreground">{profile.institution}</p>
             </div>
           </button>
         </DropdownMenuTrigger>
