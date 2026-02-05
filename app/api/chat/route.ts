@@ -14,7 +14,8 @@ export async function POST(request: NextRequest) {
     const supabase = await createClient();
     const { data: students } = await supabase
       .from('students')
-      .select('*');
+      .select('*')
+      .limit(10000); // Buscar até 10000 alunos (remove limite padrão de 1000)
 
     const totalStudents = students?.length || 0;
     const riskHigh = students?.filter((s) => s.risk_score >= 7).length || 0;
